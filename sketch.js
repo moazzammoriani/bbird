@@ -7,6 +7,7 @@ let pipes = [];
 let score = 0;
 let gameOver = false;
 let birdImage;
+let fartSound;
 let isTouchDevice = false;
 
 // Base difficulty constants (for score = 0)
@@ -46,6 +47,8 @@ function getSpawnFrames() {
 
 function preload() {
   birdImage = loadImage("head.png");
+  soundFormats("mp3");
+  fartSound = loadSound("fart.mp3");
 }
 
 function setup() {
@@ -179,6 +182,10 @@ class Bird {
 
   up() {
     this.vel += this.lift;
+    if (fartSound && fartSound.isLoaded()) {
+      fartSound.stop();
+      fartSound.play();
+    }
   }
 
   update() {
