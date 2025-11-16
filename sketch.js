@@ -1,11 +1,13 @@
 // ----------------------
-// Flappy Bird Clone (fullscreen + dynamic difficulty)
+// Flappy Bird Clone (fullscreen + dynamic difficulty + mobile friendly)
 // ----------------------
 
 let bird;
 let pipes = [];
 let score = 0;
 let gameOver = false;
+let birdImage;
+let isTouchDevice = false;
 
 // Base difficulty constants (for score = 0)
 const GAP_SIZE_FACTOR = 0.40;      // base % of screen height for gap size
@@ -35,15 +37,30 @@ function getPipeSpeed() {
 
 function getSpawnFrames() {
   // reduce spawn interval as score rises, but not below 55 frames
-  let frames = PIPE_SPAWN_FRAMES - score * 3;
+  let frames = PIPE_SPAWN_FRAMES - score * 1.8;
   frames = constrain(frames, 55, PIPE_SPAWN_FRAMES);
   return frames;
 }
 
 // ---------------------------------------------------------------
 
+function preload() {
+  birdImage = loadImage("head.png");
+}
+
 function setup() {
+  // Better perf / consistency on high-DPI mobile screens
+  pixelDensity(1);
+
   createCanvas(windowWidth, windowHeight);
+  imageMode(CENTER); // draw sprites from their center to match bird position
+
+  // Simple touch detection
+  isTouchDevice =
+    "ontouchstart" in window ||
+    navigator.maxTouchPoints > 0 ||
+    navigator.msMaxTouchPoints > 0;
+
   restart();
 }
 
@@ -90,9 +107,10 @@ function draw() {
     gameOver = true;
   }
 
-  // Score
+  // Score (scale with screen size so it's readable on phones)
   fill(255);
-  textSize(32);
+  const scoreTextSize = min(width, height) * 0.05; // ~5% of smallest dimension
+  textSize(scoreTextSize);
   textAlign(LEFT, TOP);
   text("Score: " + score, 20, 20);
 }
@@ -102,21 +120,32 @@ function windowResized() {
   restart();
 }
 
-// Controls
-function keyPressed() {
-  if (key === ' ' && !gameOver) {
-    bird.up();
-  } else if (key === ' ' && gameOver) {
-    restart();
-  }
-}
+// ---------- Unified input handling (keyboard / mouse / touch) ----------
 
-function mousePressed() {
+function handleInput() {
   if (!gameOver) {
     bird.up();
   } else {
     restart();
   }
+}
+
+function keyPressed() {
+  if (key === " ") {
+    handleInput();
+  }
+}
+
+function mousePressed() {
+  // On touch devices p5 can synthesize mouse events; ignore those
+  if (isTouchDevice) return;
+  handleInput();
+}
+
+function touchStarted() {
+  handleInput();
+  // Prevent page scroll / zoom on mobile when tapping the canvas
+  return false;
 }
 
 // ----------------------
@@ -137,8 +166,15 @@ class Bird {
   }
 
   show() {
-    fill(255, 255, 0);
-    ellipse(this.x, this.y, this.r * 2);
+    if (birdImage) {
+      const spriteHeight = this.r * 3.2;
+      const spriteWidth = spriteHeight * (birdImage.width / birdImage.height);
+      image(birdImage, this.x, this.y, spriteWidth, spriteHeight);
+    } else {
+      // fallback in case the image fails to load
+      fill(255, 255, 0);
+      ellipse(this.x, this.y, this.r * 2);
+    }
   }
 
   up() {
@@ -212,12 +248,15 @@ function showGameOver() {
   fill(255);
   textAlign(CENTER, CENTER);
 
-  textSize(48);
-  text("GAME OVER", width / 2, height / 2 - 40);
+  const mainSize = min(width, height) * 0.08;
+  const subSize = min(width, height) * 0.04;
 
-  textSize(24);
-  text("Score: " + score, width / 2, height / 2 + 5);
-  text("Press SPACE or click to restart", width / 2, height / 2 + 40);
+  textSize(mainSize);
+  text("GAME OVER", width / 2, height / 2 - mainSize * 0.6);
+
+  textSize(subSize);
+  text("Score: " + score, width / 2, height / 2 + subSize * 0.1);
+  text("Tap / SPACE to restart", width / 2, height / 2 + subSize * 1.4);
 }
 
 function restart() {
